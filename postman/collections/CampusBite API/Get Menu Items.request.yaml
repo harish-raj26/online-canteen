@@ -1,0 +1,20 @@
+$kind: http-request
+name: Get Menu Items
+order: 2000
+url: '{{base_url}}/api/menu'
+method: GET
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Status is 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("Response is an array of menu items", function () {
+        const items = pm.response.json();
+        pm.expect(items).to.be.an("array");
+        items.forEach(function (i) {
+          pm.expect(i).to.have.all.keys("id", "name", "category", "description", "price", "available");
+          pm.expect(i.available).to.be.a("boolean");
+        });
+      });

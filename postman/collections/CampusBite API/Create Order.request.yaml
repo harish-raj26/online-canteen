@@ -1,0 +1,35 @@
+$kind: http-request
+name: Create Order
+order: 3000
+url: '{{base_url}}/api/orders'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "items": [
+        { "menuItemId": 1, "quantity": 2 },
+        { "menuItemId": 3, "quantity": 1 }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Status is 201", function () {
+        pm.response.to.have.status(201);
+      });
+      const order = pm.response.json();
+      pm.test("Order has id, status, total, createdAt and items", function () {
+        pm.expect(order).to.include.keys("id", "status", "total", "createdAt", "items");
+        pm.expect(order.items).to.be.an("array").that.is.not.empty;
+      });
+      pm.test("Total matches sum of line totals", function () {
+        const sum = order.items.reduce(function (s, i) { return s + i.lineTotal; }, 0);
+        pm.expect(order.total).to.eql(sum);
+      });
+      if (order.id) {
+        pm.collectionVariables.set("order_id", order.id);
+      }

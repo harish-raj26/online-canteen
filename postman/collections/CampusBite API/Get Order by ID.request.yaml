@@ -1,0 +1,17 @@
+$kind: http-request
+name: Get Order by ID
+order: 4000
+url: '{{base_url}}/api/orders/{{order_id}}'
+method: GET
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Status is 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("Order matches requested id", function () {
+        const order = pm.response.json();
+        pm.expect(order).to.include.keys("id", "status", "total", "createdAt", "items");
+        pm.expect(String(order.id)).to.eql(String(pm.collectionVariables.get("order_id")));
+      });
