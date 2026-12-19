@@ -1,0 +1,4 @@
+$kind: collection
+variables:
+  base_url: http://localhost:5000
+  order_id: "1"
