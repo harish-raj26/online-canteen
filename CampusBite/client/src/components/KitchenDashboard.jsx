@@ -51,6 +51,17 @@ export default function KitchenDashboard({
   const [savingItem, setSavingItem] = useState(false)
 
   const isStaff = ['staff', 'shopkeeper'].includes(user?.role)
+  const ownedCanteen =
+    isStaff && canteens.length > 0
+      ? canteens.find(
+          (c) =>
+            String(c.id) === String(user?.canteenId) ||
+            (user?.studentId &&
+              (c.shortCode?.toLowerCase() === user.studentId.toLowerCase() ||
+                c.name.toLowerCase().includes(user.studentId.toLowerCase()))),
+        ) || canteens[0]
+      : null
+  const activeCanteenId = ownedCanteen ? String(ownedCanteen.id) : 'all'
   const [prepTimes, setPrepTimes] = useState({})
 
   const loadData = useCallback(async (silent = false) => {
@@ -60,7 +71,7 @@ export default function KitchenDashboard({
       setError('')
     }
     try {
-      const qs = canteenFilter !== 'all' ? `?canteenId=${canteenFilter}` : ''
+      const qs = activeCanteenId !== 'all' ? `?canteenId=${activeCanteenId}` : ''
       const [ordersData, statsData] = await Promise.all([
         apiRequest(`/api/orders${qs}`),
         apiRequest(`/api/stats${qs}`),
@@ -72,7 +83,7 @@ export default function KitchenDashboard({
     } finally {
       if (!silent) setIsLoading(false)
     }
-  }, [isStaff, canteenFilter])
+  }, [isStaff, activeCanteenId])
 
   useEffect(() => {
     if (!isStaff) return undefined
@@ -249,9 +260,9 @@ export default function KitchenDashboard({
   }
 
   const filteredMenuList =
-    canteenFilter === 'all'
+    activeCanteenId === 'all'
       ? menuItems
-      : menuItems.filter((item) => String(item.canteenId) === String(canteenFilter))
+      : menuItems.filter((item) => String(item.canteenId) === activeCanteenId)
 
   const maxUnits = Math.max(
     1,
@@ -266,20 +277,10 @@ export default function KitchenDashboard({
           <h2>Kitchen Portal</h2>
         </div>
         <div className="portal-head-actions">
-          {canteens.length > 0 && (
-            <select
-              className="canteen-filter-select"
-              aria-label="Filter portal by canteen"
-              value={canteenFilter}
-              onChange={(e) => setCanteenFilter(e.target.value)}
-            >
-              <option value="all">All canteens ({canteens.length})</option>
-              {canteens.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          {ownedCanteen && (
+            <span className="status-pill tone-accepted">
+              {ownedCanteen.name}
+            </span>
           )}
           <button
             type="button"

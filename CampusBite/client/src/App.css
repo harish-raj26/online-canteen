@@ -3052,3 +3052,22 @@
     animation: none;
   }
 }
+
+/* ===== Initial Sign-In Page ===== */
+.auth-page {
+  align-items: center;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(214, 239, 141, 0.35), transparent 36%),
+    radial-gradient(circle at 85% 80%, rgba(23, 60, 48, 0.14), transparent 38%),
+    #f5f7f0;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.auth-page-card {
+  box-shadow: 0 24px 60px rgba(23, 60, 48, 0.12);
+  max-width: 440px;
+  width: 100%;
+}

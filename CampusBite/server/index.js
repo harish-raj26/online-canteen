@@ -230,9 +230,7 @@ app.post("/api/auth/register", (req, res) => {
   const password = String(req.body?.password || "");
   const studentId = String(req.body?.studentId || "").trim();
   const rawRole = String(req.body?.role || "student").trim().toLowerCase();
-  const role = ["student", "teacher", "shopkeeper"].includes(rawRole)
-    ? rawRole
-    : "student";
+  const role = rawRole === "shopkeeper" || rawRole === "staff" ? "staff" : "student";
 
   if (name.length < 2) {
     return res.status(400).json({ error: "Name must be at least 2 characters." });

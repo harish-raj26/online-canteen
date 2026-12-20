@@ -1,5 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { IconClock, IconPlus } from './Icons'
+
+const LAYOUT_KEY = (id) => `campusbite_layout_${id || 'default'}`
+
+function loadLayout(campusId) {
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_KEY(campusId))
+    return raw ? JSON.parse(raw) : { blocks: [], roads: [] }
+  } catch {
+    return { blocks: [], roads: [] }
+  }
+}
 
 export default function CampusMapView({
   campuses = [],
@@ -18,6 +29,67 @@ export default function CampusMapView({
   const [hoveredId, setHoveredId] = useState(null)
   const [zoom, setZoom] = useState(1)
   const [openOnly, setOpenOnly] = useState(false)
+  const [tool, setTool] = useState('view') // 'view' | 'block' | 'road-h' | 'road-v'
+  const [layout, setLayout] = useState(() => loadLayout(selectedCampus?.id))
+
+  useEffect(() => {
+    setLayout(loadLayout(selectedCampus?.id))
+  }, [selectedCampus?.id])
+
+  function saveLayout(next) {
+    setLayout(next)
+    try {
+      window.localStorage.setItem(LAYOUT_KEY(selectedCampus?.id), JSON.stringify(next))
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function handleCanvasClick(event) {
+    if (tool === 'view') return
+    const svg = event.currentTarget
+    const rect = svg.getBoundingClientRect()
+    const x = Math.round(((event.clientX - rect.left) / rect.width) * 1000)
+    const y = Math.round(((event.clientY - rect.top) / rect.height) * 620)
+
+    if (tool === 'block') {
+      const label = window.prompt('Block / Building name:', 'Academic Block')
+      if (!label || !label.trim()) return
+      saveLayout({
+        ...layout,
+        blocks: [
+          ...layout.blocks,
+          { id: Date.now(), x: Math.max(80, Math.min(920, x)), y: Math.max(50, Math.min(570, y)), label: label.trim() },
+        ],
+      })
+    } else if (tool === 'road-h') {
+      saveLayout({
+        ...layout,
+        roads: [...layout.roads, { id: Date.now(), dir: 'h', pos: y }],
+      })
+    } else if (tool === 'road-v') {
+      saveLayout({
+        ...layout,
+        roads: [...layout.roads, { id: Date.now(), dir: 'v', pos: x }],
+      })
+    }
+  }
+
+  function handleUndoLayout() {
+    if (layout.blocks.length > 0 && layout.roads.length > 0) {
+      const lastB = layout.blocks[layout.blocks.length - 1].id
+      const lastR = layout.roads[layout.roads.length - 1].id
+      if (lastB >= lastR) {
+        saveLayout({ ...layout, blocks: layout.blocks.slice(0, -1) })
+      } else {
+        saveLayout({ ...layout, roads: layout.roads.slice(0, -1) })
+      }
+    } else if (layout.blocks.length > 0) {
+      saveLayout({ ...layout, blocks: layout.blocks.slice(0, -1) })
+    } else if (layout.roads.length > 0) {
+      saveLayout({ ...layout, roads: layout.roads.slice(0, -1) })
+    }
+  }
 
   const visibleCanteens = openOnly
     ? canteens.filter((c) => c.isOpen)
@@ -87,6 +159,37 @@ export default function CampusMapView({
         </div>
 
         <div className="map-toolbar">
+          {[
+            ['view', 'Select'],
+            ['block', '+ Block'],
+            ['road-h', '+ Road H'],
+            ['road-v', '+ Road V'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={tool === key ? 'category-button active' : 'category-button'}
+              onClick={() => setTool(key)}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="category-button"
+            onClick={handleUndoLayout}
+            disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            className="category-button"
+            onClick={() => saveLayout({ blocks: [], roads: [] })}
+            disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+          >
+            Clear
+          </button>
           <button
             type="button"
             className={openOnly ? 'category-button active' : 'category-button'}
@@ -138,7 +241,48 @@ export default function CampusMapView({
         <div className="map-layout">
           {/* Interactive SVG Campus Map */}
           <div className="map-canvas-card">
-            <div className="map-viewport">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #e4eadb', background: '#f8faf4' }}>
+            <strong style={{ fontSize: 12, color: '#173c30', marginRight: 4 }}>Layout Builder:</strong>
+            {[
+              ['view', 'Select'],
+              ['block', '+ Block'],
+              ['road-h', '+ Road H'],
+              ['road-v', '+ Road V'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={tool === key ? 'category-button active' : 'category-button'}
+                onClick={() => setTool(key)}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="add-button"
+              onClick={onOpenAddCanteen}
+            >
+              + Canteen block
+            </button>
+            <button
+              type="button"
+              className="category-button"
+              onClick={handleUndoLayout}
+              disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              className="category-button"
+              onClick={() => saveLayout({ blocks: [], roads: [] })}
+              disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+            >
+              Clear
+            </button>
+          </div>
+          <div className="map-viewport">
               <div
                 className="map-zoom-stage"
                 style={{ transform: `scale(${zoom})` }}
@@ -147,7 +291,9 @@ export default function CampusMapView({
                   className="campus-svg"
                   viewBox="0 0 1000 620"
                   role="img"
-                  aria-label="Interactive map of college campus showing canteens and buildings"
+                  aria-label="Custom interactive campus layout map"
+                  onClick={handleCanvasClick}
+                  style={{ cursor: tool === 'view' ? 'default' : 'crosshair' }}
                 >
                   <defs>
                     <pattern
@@ -187,92 +333,50 @@ export default function CampusMapView({
                   <rect width="1000" height="620" rx="18" fill="#f1f5ea" />
                   <rect width="1000" height="620" rx="18" fill="url(#campusGrid)" />
 
-                  {/* Green lawn zones */}
-                  <rect x="330" y="195" width="290" height="190" rx="26" fill="#dcedc8" />
-                  <rect x="115" y="110" width="180" height="165" rx="22" fill="#e4f0d6" />
-                  <rect x="650" y="365" width="240" height="155" rx="22" fill="#dcecd0" />
-                  <ellipse cx="475" cy="290" rx="58" ry="38" fill="#cde3b8" />
-
-                  {/* Campus roads / walkways */}
-                  <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M 40 315 L 960 315" strokeWidth="26" />
-                    <path d="M 475 50 L 475 585" strokeWidth="26" />
-                    <path d="M 240 160 L 240 485" strokeWidth="16" />
-                    <path d="M 740 155 L 740 480" strokeWidth="16" />
-                    <path d="M 240 455 L 740 455" strokeWidth="16" />
-                    <path d="M 240 185 L 740 185" strokeWidth="14" />
+                  {/* Custom roads */}
+                  <g fill="none" stroke="#ffffff" strokeLinecap="round">
+                    {layout.roads.map((r) =>
+                      r.dir === 'h' ? (
+                        <g key={r.id}>
+                          <line x1="20" y1={r.pos} x2="980" y2={r.pos} strokeWidth="24" />
+                          <line x1="20" y1={r.pos} x2="980" y2={r.pos} stroke="#d5ddd0" strokeWidth="2" strokeDasharray="8 10" />
+                        </g>
+                      ) : (
+                        <g key={r.id}>
+                          <line x1={r.pos} y1="20" x2={r.pos} y2="600" strokeWidth="24" />
+                          <line x1={r.pos} y1="20" x2={r.pos} y2="600" stroke="#d5ddd0" strokeWidth="2" strokeDasharray="8 10" />
+                        </g>
+                      ),
+                    )}
                   </g>
 
-                  {/* Road center dashes */}
-                  <g fill="none" stroke="#d5ddd0" strokeWidth="2" strokeDasharray="8 10">
-                    <path d="M 40 315 L 960 315" />
-                    <path d="M 475 50 L 475 585" />
-                  </g>
-
-                  {/* Decorative trees */}
-                  {[
-                    [95, 220], [105, 365], [150, 520], [360, 120],
-                    [585, 115], [615, 225], [350, 355], [595, 365],
-                    [875, 250], [895, 395], [645, 535], [405, 525],
-                  ].map(([tx, ty], i) => (
-                    <g key={i} transform={`translate(${tx}, ${ty})`}>
-                      <circle r="13" fill="#b4d299" opacity="0.7" />
-                      <circle r="8" cx="-2" cy="-2" fill="#8cb66e" opacity="0.75" />
-                    </g>
-                  ))}
-
-                  {/* Buildings */}
+                  {/* Custom blocks */}
                   <g filter="url(#bldgShadow)">
-                    {/* CS & IT Block */}
-                    <rect x="135" y="128" width="185" height="92" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="227" y="160" textAnchor="middle" className="map-bldg-title">CS &amp; IT Block</text>
-                    <text x="227" y="178" textAnchor="middle" className="map-bldg-sub">Labs · Atrium</text>
-
-                    {/* Central Library */}
-                    <rect x="385" y="70" width="180" height="82" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="475" y="108" textAnchor="middle" className="map-bldg-title">Central Library</text>
-                    <text x="475" y="125" textAnchor="middle" className="map-bldg-sub">Reading Halls</text>
-
-                    {/* Central Academic Block */}
-                    <rect x="372" y="218" width="206" height="96" rx="12" fill="#e9f2df" stroke="#8eae7a" strokeWidth="2" />
-                    <text x="475" y="255" textAnchor="middle" className="map-bldg-title">Central Quad</text>
-                    <text x="475" y="272" textAnchor="middle" className="map-bldg-sub">Academic Block</text>
-
-                    {/* Mechanical & Civil Wing */}
-                    <rect x="648" y="140" width="192" height="96" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="744" y="176" textAnchor="middle" className="map-bldg-title">Mech &amp; Civil Wing</text>
-                    <text x="744" y="194" textAnchor="middle" className="map-bldg-sub">Workshops · Studios</text>
-
-                    {/* Auditorium */}
-                    <rect x="60" y="340" width="130" height="85" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="125" y="380" textAnchor="middle" className="map-bldg-title">Auditorium</text>
-                    <text x="125" y="396" textAnchor="middle" className="map-bldg-sub">Main Hall</text>
-
-                    {/* Admin Block */}
-                    <rect x="405" y="488" width="140" height="72" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="475" y="520" textAnchor="middle" className="map-bldg-title">Admin Block</text>
-                    <text x="475" y="536" textAnchor="middle" className="map-bldg-sub">Admissions · Office</text>
-
-                    {/* Hostel Zone */}
-                    <rect x="165" y="422" width="195" height="98" rx="12" fill="#fffdf8" stroke="#c8d6c0" strokeWidth="2" />
-                    <text x="262" y="458" textAnchor="middle" className="map-bldg-title">Hostel Zone</text>
-                    <text x="262" y="476" textAnchor="middle" className="map-bldg-sub">Blocks A, B &amp; C</text>
-
-                    {/* Sports Complex */}
-                    <rect x="665" y="386" width="195" height="114" rx="12" fill="#e6f3ea" stroke="#85b592" strokeWidth="2" />
-                    <rect x="688" y="406" width="148" height="74" rx="6" fill="none" stroke="#a6cba9" strokeWidth="2" />
-                    <line x1="762" y1="406" x2="762" y2="480" stroke="#a6cba9" strokeWidth="2" />
-                    <circle cx="762" cy="443" r="14" fill="none" stroke="#a6cba9" strokeWidth="2" />
-                    <text x="762" y="520" textAnchor="middle" className="map-bldg-title">Sports Complex</text>
+                    {layout.blocks.map((b) => (
+                      <g key={b.id}>
+                        <rect
+                          x={b.x - 80}
+                          y={b.y - 38}
+                          width="160"
+                          height="76"
+                          rx="12"
+                          fill="#fffdf8"
+                          stroke="#8eae7a"
+                          strokeWidth="2"
+                        />
+                        <text x={b.x} y={b.y + 4} textAnchor="middle" className="map-bldg-title">
+                          {b.label}
+                        </text>
+                      </g>
+                    ))}
                   </g>
 
-                  {/* Main Gate Marker */}
-                  <g transform="translate(475, 594)">
-                    <rect x="-56" y="-14" width="112" height="24" rx="12" fill="#173c30" />
-                    <text x="0" y="2" textAnchor="middle" fill="#d6ef8d" fontSize="11" fontWeight="700">
-                      MAIN GATE
+                  {/* Empty hint */}
+                  {layout.blocks.length === 0 && layout.roads.length === 0 && (
+                    <text x="500" y="310" textAnchor="middle" fill="#7c8e74" fontSize="15" fontWeight="600">
+                      Click &quot;+ Block&quot;, &quot;+ Road H&quot;, or &quot;+ Road V&quot; above, then click anywhere to design your campus
                     </text>
-                  </g>
+                  )}
 
                   {/* Compass Rose */}
                   <g transform="translate(925, 68)">

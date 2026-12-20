@@ -296,6 +296,60 @@ export default function App() {
     setAuthModalOpen(true)
   }
 
+  if (!user) {
+    return (
+      <div className="app-shell">
+        <AuthModal
+          standalone
+          open
+          onClose={() => {}}
+          defaultStaffHint={staffAuthHint}
+          campuses={campuses}
+          selectedCampusId={selectedCampus?.id ?? null}
+          onSelectCampus={handleSelectCampus}
+          onOpenAddCampus={() => setAddCampusOpen(true)}
+          onSuccess={(signedInUser) => {
+            setUser(signedInUser)
+            showToast(`Welcome, ${signedInUser.name}!`)
+            if (['staff', 'shopkeeper'].includes(signedInUser.role)) {
+              setActiveView('kitchen')
+            } else {
+              setActiveView('map')
+            }
+          }}
+        />
+        <AddCampusModal
+          open={addCampusOpen}
+          onClose={() => setAddCampusOpen(false)}
+          onCreated={(campus) => {
+            loadData(campus.id, null)
+            setSelectedCampusId(campus.id)
+            setAddCanteenOpen(true)
+            showToast(`${campus.name} created! Now add a canteen/shop to it.`)
+          }}
+        />
+        <AddCanteenModal
+          open={addCanteenOpen}
+          onClose={() => setAddCanteenOpen(false)}
+          campus={selectedCampus}
+          existingCanteens={campusCanteens}
+          onCreated={(canteen) => {
+            loadData(canteen.campusId || selectedCampusId, canteen.id)
+            showToast(`${canteen.name} added to ${selectedCampus?.name}!`)
+          }}
+        />
+        {toast && (
+          <div
+            className={toast.tone === 'error' ? 'toast error' : 'toast'}
+            role="status"
+          >
+            {toast.message}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="app-shell">
       <Header
@@ -416,8 +470,10 @@ export default function App() {
         onClose={() => setAddCampusOpen(false)}
         onCreated={(campus) => {
           loadData(campus.id, null)
+          setSelectedCampusId(campus.id)
           setActiveView('map')
-          showToast(`${campus.name} added to CampusBite!`)
+          setAddCanteenOpen(true)
+          showToast(`${campus.name} created! Now add a canteen/shop to it.`)
         }}
       />
 

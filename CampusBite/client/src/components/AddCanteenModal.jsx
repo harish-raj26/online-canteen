@@ -150,20 +150,73 @@ export default function AddCanteenModal({
               role="application"
               aria-label="Click to place canteen pin on campus map"
             >
+              <defs>
+                <pattern id="miniGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#dde4d3" strokeWidth="1" />
+                </pattern>
+              </defs>
               <rect width="1000" height="420" rx="14" fill="#eef3e6" />
-              <rect x="360" y="130" width="240" height="140" rx="18" fill="#d9eac6" />
-              <path d="M 40 210 L 960 210" stroke="#fff" strokeWidth="18" />
-              <path d="M 480 30 L 480 390" stroke="#fff" strokeWidth="18" />
-              <rect x="130" y="80" width="160" height="72" rx="10" fill="#fff" stroke="#c7d4be" />
-              <text x="210" y="121" textAnchor="middle" fontSize="14" fontWeight="700" fill="#5e6f64">CS Block</text>
-              <rect x="395" y="150" width="170" height="72" rx="10" fill="#e6f0da" stroke="#96b283" />
-              <text x="480" y="191" textAnchor="middle" fontSize="14" fontWeight="700" fill="#355232">Central Quad</text>
-              <rect x="680" y="80" width="170" height="72" rx="10" fill="#fff" stroke="#c7d4be" />
-              <text x="765" y="121" textAnchor="middle" fontSize="14" fontWeight="700" fill="#5e6f64">Mech Wing</text>
-              <rect x="155" y="275" width="170" height="78" rx="10" fill="#fff" stroke="#c7d4be" />
-              <text x="240" y="319" textAnchor="middle" fontSize="14" fontWeight="700" fill="#5e6f64">Hostel Zone</text>
-              <rect x="675" y="268" width="180" height="84" rx="10" fill="#e4f2e8" stroke="#8ab596" />
-              <text x="765" y="314" textAnchor="middle" fontSize="14" fontWeight="700" fill="#3d6148">Sports Complex</text>
+              <rect width="1000" height="420" rx="14" fill="url(#miniGrid)" />
+              {(() => {
+                let layout = { blocks: [], roads: [] }
+                try {
+                  const raw = window.localStorage.getItem(`campusbite_layout_${campus?.id || 'default'}`)
+                  if (raw) layout = JSON.parse(raw)
+                } catch {
+                  // ignore
+                }
+                return (
+                  <>
+                    {(layout.roads || []).map((r) =>
+                      r.dir === 'h' ? (
+                        <line
+                          key={r.id}
+                          x1="20"
+                          y1={(r.pos / 620) * 420}
+                          x2="980"
+                          y2={(r.pos / 620) * 420}
+                          stroke="#ffffff"
+                          strokeWidth="16"
+                        />
+                      ) : (
+                        <line
+                          key={r.id}
+                          x1={r.pos}
+                          y1="20"
+                          x2={r.pos}
+                          y2="400"
+                          stroke="#ffffff"
+                          strokeWidth="16"
+                        />
+                      ),
+                    )}
+                    {(layout.blocks || []).map((b) => (
+                      <g key={b.id}>
+                        <rect
+                          x={b.x - 75}
+                          y={(b.y / 620) * 420 - 26}
+                          width="150"
+                          height="52"
+                          rx="10"
+                          fill="#ffffff"
+                          stroke="#8eae7a"
+                          strokeWidth="1.5"
+                        />
+                        <text
+                          x={b.x}
+                          y={(b.y / 620) * 420 + 5}
+                          textAnchor="middle"
+                          fontSize="13"
+                          fontWeight="700"
+                          fill="#355232"
+                        >
+                          {b.label}
+                        </text>
+                      </g>
+                    ))}
+                  </>
+                )
+              })()}
 
               {/* Existing canteen pins (muted) */}
               {existingCanteens.map((c) => (

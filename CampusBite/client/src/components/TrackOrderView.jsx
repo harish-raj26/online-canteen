@@ -64,6 +64,25 @@ export default function TrackOrderView({ initialCode, recentOrders = [] }) {
     lookupOrder(query)
   }
 
+  const [isUpdating, setIsUpdating] = useState(false)
+
+  async function handleCompleteOrder() {
+    if (!order || isUpdating) return
+    setIsUpdating(true)
+    setError('')
+    try {
+      const updated = await apiRequest(`/api/orders/${order.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'completed' }),
+      })
+      setOrder(updated)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
   const meta = order ? ORDER_STATUS_META[order.status] || ORDER_STATUS_META.pending : null
 
   return (
@@ -148,8 +167,10 @@ export default function TrackOrderView({ initialCode, recentOrders = [] }) {
           {order.status !== 'cancelled' && (
             <ol className="status-stepper" aria-label="Order progress">
               {STATUS_STEPS.map((stepKey, idx) => {
-                const done = meta.step > idx
-                const active = meta.step === idx
+                const done =
+                  meta.step > idx ||
+                  (order.status === 'completed' && idx === meta.step)
+                const active = meta.step === idx && order.status !== 'completed'
                 return (
                   <li
                     key={stepKey}
@@ -217,6 +238,18 @@ export default function TrackOrderView({ initialCode, recentOrders = [] }) {
               </dl>
             </div>
           </div>
+
+          {order.status === 'ready' && (
+            <button
+              type="button"
+              className="checkout-button"
+              style={{ marginTop: 14 }}
+              disabled={isUpdating}
+              onClick={handleCompleteOrder}
+            >
+              {isUpdating ? 'Updating...' : 'Mark as picked up (Complete)'}
+            </button>
+          )}
 
           {order.status !== 'completed' && order.status !== 'cancelled' && (
             <p className="live-indicator">
