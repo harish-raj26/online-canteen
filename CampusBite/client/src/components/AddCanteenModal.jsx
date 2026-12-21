@@ -190,30 +190,36 @@ export default function AddCanteenModal({
                         />
                       ),
                     )}
-                    {(layout.blocks || []).map((b) => (
-                      <g key={b.id}>
-                        <rect
-                          x={b.x - 75}
-                          y={(b.y / 620) * 420 - 26}
-                          width="150"
-                          height="52"
-                          rx="10"
-                          fill="#ffffff"
-                          stroke="#8eae7a"
-                          strokeWidth="1.5"
-                        />
-                        <text
-                          x={b.x}
-                          y={(b.y / 620) * 420 + 5}
-                          textAnchor="middle"
-                          fontSize="13"
-                          fontWeight="700"
-                          fill="#355232"
-                        >
-                          {b.label}
-                        </text>
-                      </g>
-                    ))}
+                    {(layout.blocks || []).map((b) => {
+                      const w = b.w || 150
+                      const h = ((b.h || 76) / 620) * 420
+                      const bx = b.w ? b.x : b.x - w / 2
+                      const by = b.h ? (b.y / 620) * 420 : (b.y / 620) * 420 - h / 2
+                      return (
+                        <g key={b.id}>
+                          <rect
+                            x={bx}
+                            y={by}
+                            width={w}
+                            height={h}
+                            rx="10"
+                            fill="#ffffff"
+                            stroke="#8eae7a"
+                            strokeWidth="1.5"
+                          />
+                          <text
+                            x={bx + w / 2}
+                            y={by + h / 2 + 5}
+                            textAnchor="middle"
+                            fontSize="13"
+                            fontWeight="700"
+                            fill="#355232"
+                          >
+                            {b.label}
+                          </text>
+                        </g>
+                      )
+                    })}
                   </>
                 )
               })()}

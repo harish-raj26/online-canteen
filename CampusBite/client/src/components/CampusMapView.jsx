@@ -125,22 +125,7 @@ export default function CampusMapView({
           </div>
         </div>
 
-        <div className="campus-bar-actions">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={onOpenAddCampus}
-          >
-            <IconPlus size={14} /> Add your college
-          </button>
-          <button
-            type="button"
-            className="add-button"
-            onClick={onOpenAddCanteen}
-          >
-            <IconPlus size={14} /> Add canteen
-          </button>
-        </div>
+        <div className="campus-bar-actions" />
       </div>
 
       <div className="map-hero-row">
@@ -159,37 +144,6 @@ export default function CampusMapView({
         </div>
 
         <div className="map-toolbar">
-          {[
-            ['view', 'Select'],
-            ['block', '+ Block'],
-            ['road-h', '+ Road H'],
-            ['road-v', '+ Road V'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={tool === key ? 'category-button active' : 'category-button'}
-              onClick={() => setTool(key)}
-            >
-              {label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="category-button"
-            onClick={handleUndoLayout}
-            disabled={layout.blocks.length === 0 && layout.roads.length === 0}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="category-button"
-            onClick={() => saveLayout({ blocks: [], roads: [] })}
-            disabled={layout.blocks.length === 0 && layout.roads.length === 0}
-          >
-            Clear
-          </button>
           <button
             type="button"
             className={openOnly ? 'category-button active' : 'category-button'}
@@ -241,47 +195,6 @@ export default function CampusMapView({
         <div className="map-layout">
           {/* Interactive SVG Campus Map */}
           <div className="map-canvas-card">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #e4eadb', background: '#f8faf4' }}>
-            <strong style={{ fontSize: 12, color: '#173c30', marginRight: 4 }}>Layout Builder:</strong>
-            {[
-              ['view', 'Select'],
-              ['block', '+ Block'],
-              ['road-h', '+ Road H'],
-              ['road-v', '+ Road V'],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={tool === key ? 'category-button active' : 'category-button'}
-                onClick={() => setTool(key)}
-              >
-                {label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="add-button"
-              onClick={onOpenAddCanteen}
-            >
-              + Canteen block
-            </button>
-            <button
-              type="button"
-              className="category-button"
-              onClick={handleUndoLayout}
-              disabled={layout.blocks.length === 0 && layout.roads.length === 0}
-            >
-              Undo
-            </button>
-            <button
-              type="button"
-              className="category-button"
-              onClick={() => saveLayout({ blocks: [], roads: [] })}
-              disabled={layout.blocks.length === 0 && layout.roads.length === 0}
-            >
-              Clear
-            </button>
-          </div>
           <div className="map-viewport">
               <div
                 className="map-zoom-stage"
@@ -352,23 +265,29 @@ export default function CampusMapView({
 
                   {/* Custom blocks */}
                   <g filter="url(#bldgShadow)">
-                    {layout.blocks.map((b) => (
-                      <g key={b.id}>
-                        <rect
-                          x={b.x - 80}
-                          y={b.y - 38}
-                          width="160"
-                          height="76"
-                          rx="12"
-                          fill="#fffdf8"
-                          stroke="#8eae7a"
-                          strokeWidth="2"
-                        />
-                        <text x={b.x} y={b.y + 4} textAnchor="middle" className="map-bldg-title">
-                          {b.label}
-                        </text>
-                      </g>
-                    ))}
+                    {layout.blocks.map((b) => {
+                      const w = b.w || 160
+                      const h = b.h || 76
+                      const bx = b.w ? b.x : b.x - w / 2
+                      const by = b.h ? b.y : b.y - h / 2
+                      return (
+                        <g key={b.id}>
+                          <rect
+                            x={bx}
+                            y={by}
+                            width={w}
+                            height={h}
+                            rx="12"
+                            fill="#fffdf8"
+                            stroke="#8eae7a"
+                            strokeWidth="2"
+                          />
+                          <text x={bx + w / 2} y={by + h / 2 + 4} textAnchor="middle" className="map-bldg-title">
+                            {b.label}
+                          </text>
+                        </g>
+                      )
+                    })}
                   </g>
 
                   {/* Empty hint */}

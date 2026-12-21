@@ -50,8 +50,168 @@ export default function AddCampusModal({ open, onClose, onCreated }) {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [tool, setTool] = useState('block')
+  const [blockLabel, setBlockLabel] = useState('Academic Block')
+  const [selectedBlockId, setSelectedBlockId] = useState(null)
+  const [layout, setLayout] = useState({ blocks: [], roads: [] })
+  const [draftRect, setDraftRect] = useState(null)
+  const [dragOp, setDragOp] = useState(null)
 
   if (!open) return null
+
+  const snap = (v) => Math.round(v / 10) * 10
+
+  function getSvgPoint(event) {
+    const svg = event.currentTarget
+    const ctm = svg.getScreenCTM()
+    if (ctm) {
+      const pt = svg.createSVGPoint()
+      pt.x = event.clientX
+      pt.y = event.clientY
+      const transformed = pt.matrixTransform(ctm.inverse())
+      return {
+        x: snap(Math.max(0, Math.min(1000, transformed.x))),
+        y: snap(Math.max(0, Math.min(620, transformed.y))),
+      }
+    }
+    const rect = svg.getBoundingClientRect()
+    return {
+      x: snap(Math.max(0, Math.min(1000, ((event.clientX - rect.left) / rect.width) * 1000))),
+      y: snap(Math.max(0, Math.min(620, ((event.clientY - rect.top) / rect.height) * 620))),
+    }
+  }
+
+  function findBlockAt(pt) {
+    return [...layout.blocks].reverse().find((b) => {
+      const w = b.w || 160
+      const h = b.h || 72
+      const bx = b.w ? b.x : b.x - w / 2
+      const by = b.h ? b.y : b.y - h / 2
+      return pt.x >= bx && pt.x <= bx + w && pt.y >= by && pt.y <= by + h
+    })
+  }
+
+  function handleCanvasDown(event) {
+    const pt = getSvgPoint(event)
+    if (tool === 'move') {
+      const sel = layout.blocks.find((b) => b.id === selectedBlockId)
+      if (sel) {
+        const w = sel.w || 160
+        const h = sel.h || 72
+        const bx = sel.w ? sel.x : sel.x - w / 2
+        const by = sel.h ? sel.y : sel.y - h / 2
+        if (pt.x >= bx + w - 22 && pt.x <= bx + w + 10 && pt.y >= by + h - 22 && pt.y <= by + h + 10) {
+          setDragOp({ type: 'resize', id: sel.id, bx, by })
+          return
+        }
+      }
+      const hit = findBlockAt(pt)
+      if (hit) {
+        const bx = hit.w ? hit.x : hit.x - 80
+        const by = hit.h ? hit.y : hit.y - 36
+        setSelectedBlockId(hit.id)
+        setBlockLabel(hit.label)
+        setDragOp({ type: 'move', id: hit.id, ox: pt.x - bx, oy: pt.y - by })
+      } else {
+        setSelectedBlockId(null)
+      }
+      return
+    }
+    if (tool === 'block') {
+      setSelectedBlockId(null)
+      setDraftRect({ startX: pt.x, startY: pt.y, curX: pt.x, curY: pt.y })
+      return
+    }
+    if (tool === 'road-h') {
+      setLayout((prev) => ({ ...prev, roads: [...prev.roads, { id: Date.now(), dir: 'h', pos: pt.y }] }))
+    } else if (tool === 'road-v') {
+      setLayout((prev) => ({ ...prev, roads: [...prev.roads, { id: Date.now(), dir: 'v', pos: pt.x }] }))
+    }
+  }
+
+  function handleCanvasMove(event) {
+    if (!draftRect && !dragOp) return
+    const pt = getSvgPoint(event)
+    if (draftRect) {
+      setDraftRect((prev) => (prev ? { ...prev, curX: pt.x, curY: pt.y } : null))
+    } else if (dragOp?.type === 'move') {
+      setLayout((prev) => ({
+        ...prev,
+        blocks: prev.blocks.map((b) =>
+          b.id === dragOp.id
+            ? {
+                ...b,
+                w: b.w || 160,
+                h: b.h || 72,
+                x: Math.max(10, Math.min(990 - (b.w || 160), pt.x - dragOp.ox)),
+                y: Math.max(10, Math.min(610 - (b.h || 72), pt.y - dragOp.oy)),
+              }
+            : b,
+        ),
+      }))
+    } else if (dragOp?.type === 'resize') {
+      setLayout((prev) => ({
+        ...prev,
+        blocks: prev.blocks.map((b) =>
+          b.id === dragOp.id
+            ? {
+                ...b,
+                x: dragOp.bx,
+                y: dragOp.by,
+                w: Math.max(70, Math.min(990 - dragOp.bx, pt.x - dragOp.bx)),
+                h: Math.max(40, Math.min(610 - dragOp.by, pt.y - dragOp.by)),
+              }
+            : b,
+        ),
+      }))
+    }
+  }
+
+  function handleCanvasUp() {
+    if (dragOp) {
+      setDragOp(null)
+      return
+    }
+    if (!draftRect) return
+    const x = Math.min(draftRect.startX, draftRect.curX)
+    const y = Math.min(draftRect.startY, draftRect.curY)
+    const w = Math.abs(draftRect.curX - draftRect.startX)
+    const h = Math.abs(draftRect.curY - draftRect.startY)
+    setDraftRect(null)
+    const finalW = w < 30 ? 110 : w
+    const finalH = h < 24 ? 52 : h
+    const finalX = w < 30 ? Math.max(10, Math.min(880, x - 55)) : x
+    const finalY = h < 24 ? Math.max(10, Math.min(558, y - 26)) : y
+    const newId = Date.now()
+    const label = blockLabel.trim() || `Block ${layout.blocks.length + 1}`
+    setLayout((prev) => ({
+      ...prev,
+      blocks: [...prev.blocks, { id: newId, x: finalX, y: finalY, w: finalW, h: finalH, label }],
+    }))
+    setSelectedBlockId(newId)
+  }
+
+  function handleDeleteSelected() {
+    if (!selectedBlockId) return
+    setLayout((prev) => ({
+      ...prev,
+      blocks: prev.blocks.filter((b) => b.id !== selectedBlockId),
+    }))
+    setSelectedBlockId(null)
+  }
+
+  function handleUndoLayout() {
+    setLayout((prev) => {
+      if (prev.blocks.length > 0 && prev.roads.length > 0) {
+        return prev.blocks[prev.blocks.length - 1].id >= prev.roads[prev.roads.length - 1].id
+          ? { ...prev, blocks: prev.blocks.slice(0, -1) }
+          : { ...prev, roads: prev.roads.slice(0, -1) }
+      }
+      if (prev.blocks.length > 0) return { ...prev, blocks: prev.blocks.slice(0, -1) }
+      if (prev.roads.length > 0) return { ...prev, roads: prev.roads.slice(0, -1) }
+      return prev
+    })
+  }
 
   function resetAndClose() {
     setStep(1)
@@ -60,6 +220,8 @@ export default function AddCampusModal({ open, onClose, onCreated }) {
     setCity('')
     setDescription('')
     setAccentColor('#173c30')
+    setLayout({ blocks: [], roads: [] })
+    setTool('block')
     setCanteens([
       {
         name: '',
@@ -172,6 +334,12 @@ export default function AddCampusModal({ open, onClose, onCreated }) {
           canteens: preparedCanteens,
         }),
       })
+
+      try {
+        window.localStorage.setItem(`campusbite_layout_${created.id}`, JSON.stringify(layout))
+      } catch {
+        // ignore storage errors
+      }
 
       onCreated(created)
       resetAndClose()
@@ -307,6 +475,158 @@ export default function AddCampusModal({ open, onClose, onCreated }) {
           </form>
         ) : (
           <form className="modal-form" onSubmit={handleSubmit}>
+            <div style={{ border: '1px solid #dfe5d5', borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 10px', background: '#f8faf4', borderBottom: '1px solid #e4eadb' }}>
+                <strong style={{ fontSize: 11, color: '#173c30', marginRight: 2 }}>Layout:</strong>
+                {[['block', 'Draw Block'], ['move', 'Move / Resize'], ['road-h', '+ Road H'], ['road-v', '+ Road V']].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={tool === key ? 'category-button active' : 'category-button'}
+                    style={{ minHeight: 28, padding: '0 10px', fontSize: 11 }}
+                    onClick={() => setTool(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <input
+                  type="text"
+                  value={blockLabel}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setBlockLabel(val)
+                    if (selectedBlockId && tool === 'move') {
+                      setLayout((prev) => ({
+                        ...prev,
+                        blocks: prev.blocks.map((b) =>
+                          b.id === selectedBlockId ? { ...b, label: val || 'Block' } : b,
+                        ),
+                      }))
+                    }
+                  }}
+                  placeholder="Block name"
+                  aria-label="Block name"
+                  style={{ height: 28, borderRadius: 8, border: '1px solid #d5dcc9', padding: '0 8px', fontSize: 11, width: 120, background: '#fff' }}
+                />
+                {selectedBlockId && (
+                  <button
+                    type="button"
+                    className="category-button"
+                    style={{ minHeight: 28, padding: '0 10px', fontSize: 11, color: '#a0473a' }}
+                    onClick={handleDeleteSelected}
+                  >
+                    Delete
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="category-button"
+                  style={{ minHeight: 28, padding: '0 10px', fontSize: 11 }}
+                  onClick={handleUndoLayout}
+                  disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  className="category-button"
+                  style={{ minHeight: 28, padding: '0 10px', fontSize: 11 }}
+                  onClick={() => {
+                    setLayout({ blocks: [], roads: [] })
+                    setSelectedBlockId(null)
+                  }}
+                  disabled={layout.blocks.length === 0 && layout.roads.length === 0}
+                >
+                  Clear
+                </button>
+              </div>
+              <svg
+                viewBox="0 0 1000 620"
+                style={{ width: '100%', maxWidth: 480, aspectRatio: '1000 / 620', margin: '0 auto', display: 'block', background: '#f1f5ea', cursor: tool === 'move' ? (dragOp ? 'grabbing' : 'grab') : 'crosshair', userSelect: 'none', touchAction: 'none' }}
+                onPointerDown={handleCanvasDown}
+                onPointerMove={handleCanvasMove}
+                onPointerUp={handleCanvasUp}
+                onPointerLeave={handleCanvasUp}
+                role="application"
+                aria-label="Drag to draw, move, or resize blocks and click to add roads"
+              >
+                <defs>
+                  <pattern id="setupGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e3e9da" strokeWidth="1" />
+                  </pattern>
+                </defs>
+                <rect width="1000" height="620" fill="url(#setupGrid)" />
+                {layout.roads.map((r) =>
+                  r.dir === 'h' ? (
+                    <g key={r.id}>
+                      <line x1="20" y1={r.pos} x2="980" y2={r.pos} stroke="#ffffff" strokeWidth="24" />
+                      <line x1="20" y1={r.pos} x2="980" y2={r.pos} stroke="#d5ddd0" strokeWidth="2" strokeDasharray="8 10" />
+                    </g>
+                  ) : (
+                    <g key={r.id}>
+                      <line x1={r.pos} y1="20" x2={r.pos} y2="600" stroke="#ffffff" strokeWidth="24" />
+                      <line x1={r.pos} y1="20" x2={r.pos} y2="600" stroke="#d5ddd0" strokeWidth="2" strokeDasharray="8 10" />
+                    </g>
+                  ),
+                )}
+                {layout.blocks.map((b) => {
+                  const w = b.w || 160
+                  const h = b.h || 72
+                  const bx = b.w ? b.x : b.x - w / 2
+                  const by = b.h ? b.y : b.y - h / 2
+                  const isSel = b.id === selectedBlockId
+                  return (
+                    <g key={b.id}>
+                      <rect
+                        x={bx}
+                        y={by}
+                        width={w}
+                        height={h}
+                        rx="12"
+                        fill="#fffdf8"
+                        stroke={isSel ? '#173c30' : '#8eae7a'}
+                        strokeWidth={isSel ? 3 : 2}
+                      />
+                      <text x={bx + w / 2} y={by + h / 2 + 5} textAnchor="middle" fontSize="14" fontWeight="700" fill="#23392f">
+                        {b.label}
+                      </text>
+                      {isSel && tool === 'move' && (
+                        <rect
+                          x={bx + w - 14}
+                          y={by + h - 14}
+                          width="14"
+                          height="14"
+                          rx="4"
+                          fill="#173c30"
+                          stroke="#d6ef8d"
+                          strokeWidth="2"
+                          style={{ cursor: 'nwse-resize' }}
+                        />
+                      )}
+                    </g>
+                  )
+                })}
+                {draftRect && (
+                  <rect
+                    x={Math.min(draftRect.startX, draftRect.curX)}
+                    y={Math.min(draftRect.startY, draftRect.curY)}
+                    width={Math.abs(draftRect.curX - draftRect.startX)}
+                    height={Math.abs(draftRect.curY - draftRect.startY)}
+                    rx="10"
+                    fill="rgba(23, 60, 48, 0.12)"
+                    stroke="#173c30"
+                    strokeWidth="2"
+                    strokeDasharray="6 4"
+                  />
+                )}
+                {layout.blocks.length === 0 && layout.roads.length === 0 && !draftRect && (
+                  <text x="500" y="315" textAnchor="middle" fill="#7c8e74" fontSize="16" fontWeight="600">
+                    Click &amp; drag like Paint to draw custom blocks, or use Move Block to reposition
+                  </text>
+                )}
+              </svg>
+            </div>
+
             <div className="starter-canteens-scroll">
               {canteens.map((c, cIdx) => (
                 <div className="starter-canteen-box" key={cIdx}>

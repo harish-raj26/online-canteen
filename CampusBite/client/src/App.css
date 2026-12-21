@@ -3071,3 +3071,8 @@
   max-width: 440px;
   width: 100%;
 }
+
+/* Compact campus map height */
+.campus-svg {
+  max-height: 430px;
+}
